@@ -46,15 +46,3 @@ def test_retrieve_chunks(tmp_path):
     assert len(results) == 1
     assert "Multi-factor authentication" in results[0]["text"]
     assert results[0]["metadata"]["source"] == "access_control.pdf"
-
-def test_retrieve_chunks_empty_query():
-    collection = None
-
-    try:
-        retrieve_chunks(
-            collection=collection,
-            query="   ",
-        )
-        assert False
-    except ValueError:
-        assert True

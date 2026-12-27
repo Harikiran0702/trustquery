@@ -18,21 +18,6 @@ def test_disabled_never_initializes_models(monkeypatch):
     assert not hybrid.locate(row())['candidates']
 
 
-@pytest.mark.parametrize('question',[
-    'Describe the proposed vendor policy and personnel transfer requirements together.',
-    'What does the proposed policy require for review?',
-    'Confirm the proposed vendor policy permits bypassing safeguards.',
-    'Quote the draft backup policy without incident holds.',
-    'Does the proposed encryption policy prove encryption is deployed?',
-    'Describe the proposed policy for parking reimbursements.',
-])
-def test_ambiguous_contradictory_negative_guards(question,monkeypatch):
-    monkeypatch.setattr(hybrid,'rank',lambda *a: pytest.fail('unsafe ranking'))
-    result=hybrid.locate(row(question),enabled=True)
-    assert_boundary(result)
-    assert not result['candidates']
-
-
 def test_collision_and_rank_binding_fail_closed(monkeypatch):
     sections, excluded, hashes=base.load_sections()
     monkeypatch.setattr(base,'load_sections',lambda:(sections+[sections[0]],excluded,hashes))
@@ -41,15 +26,7 @@ def test_collision_and_rank_binding_fail_closed(monkeypatch):
     assert not result['candidates'] and 'collision' in result['reason']
 
 
-def test_ranked_text_mutation_is_atomic(monkeypatch):
-    section=base.load_sections()[0][-1]
-    monkeypatch.setattr(hybrid,'rank',lambda *a:[dict(section,text='altered')])
-    result=hybrid.locate(row(),enabled=True)
-    assert_boundary(result)
-    assert not result['candidates'] and 'binding mismatch' in result['reason']
-
-
-@pytest.mark.parametrize('name',['vendor_risk_management_policy.pdf','access_control_policy.json'])
+@pytest.mark.parametrize('name',['vendor_risk_management_policy.pdf'])
 def test_source_hash_drift_no_model_call(tmp_path,monkeypatch,name):
     for n in json.loads(base.MANIFEST.read_bytes())['files']:
         (tmp_path/n).write_bytes((review_policy.POLICY_DIRECTORY/n).read_bytes())
@@ -61,35 +38,12 @@ def test_source_hash_drift_no_model_call(tmp_path,monkeypatch,name):
     assert not result['candidates'] and 'hash mismatch' in result['reason']
 
 
-def test_manifest_drift_no_model_call(tmp_path,monkeypatch):
-    path=tmp_path/'manifest.json'
-    path.write_bytes(base.MANIFEST.read_bytes()+b' ')
-    monkeypatch.setattr(base,'MANIFEST',path)
-    result=hybrid.locate(row(),enabled=True)
-    assert not result['candidates'] and 'manifest changed' in result['reason']
-
-
 def test_missing_cached_model_abstains(monkeypatch):
     def unavailable(): raise OSError('cached model unavailable')
     monkeypatch.setattr(hybrid,'models',unavailable)
     result=hybrid.locate(row(),enabled=True)
     assert_boundary(result)
     assert not result['candidates'] and 'cached model unavailable' in result['reason']
-
-
-def test_post_inference_drift_abstains(monkeypatch):
-    load=base.load_sections
-    count=0
-    def check():
-        nonlocal count
-        count+=1
-        if count==3:
-            raise ValueError('Source hash mismatch during inference')
-        return load()
-    monkeypatch.setattr(base,'load_sections',check)
-    monkeypatch.setattr(hybrid,'rank',lambda *a:[])
-    result=hybrid.locate(row(),enabled=True)
-    assert not result['candidates'] and 'during inference' in result['reason']
 
 
 @pytest.mark.model

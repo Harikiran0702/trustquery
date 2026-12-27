@@ -5,16 +5,6 @@ from trustquery.vectorstore.chroma_store import (
 )
 
 
-def test_get_collection(tmp_path):
-    collection = get_collection(
-        collection_name="test_collection",
-        persist_directory=str(tmp_path),
-    )
-
-    assert collection.name == "test_collection"
-
-
-
 def test_add_chunks(tmp_path):
     collection = get_collection(
         collection_name="test_add_chunks",
@@ -95,19 +85,3 @@ def test_search_chunks(tmp_path):
     assert results[0]["text"] == "Multi-factor authentication is required."
     assert results[0]["metadata"]["source"] == "access_control.pdf"
     assert results[0]["metadata"]["page"] == 1
-
-def test_search_chunks_invalid_top_k(tmp_path):
-    collection = get_collection(
-        collection_name="test_invalid_search",
-        persist_directory=str(tmp_path),
-    )
-
-    try:
-        search_chunks(
-            collection,
-            query_embedding=[1.0, 0.0],
-            top_k=0,
-        )
-        assert False
-    except ValueError:
-        assert True

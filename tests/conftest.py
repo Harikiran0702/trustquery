@@ -26,9 +26,6 @@ def model_dependencies(request, monkeypatch):
         elif "embed_texts_returns" in name or name == "test_retrieve_chunks":
             from trustquery.embeddings.embedder import load_embedder
             load_embedder()
-        elif "q002_cached" in name:
-            from trustquery.evaluation.nli import load_nli_backend
-            load_nli_backend(local_files_only=True)
     except OSError as exc:
         pytest.skip(f"Local model cache unavailable: {exc}")
 

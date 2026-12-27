@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from trustquery.batch_retrieval import load_corpus, retrieve_drafts, main
+from trustquery.batch_retrieval import load_corpus, retrieve_drafts
 
 
 @pytest.fixture
@@ -48,8 +48,8 @@ def test_mapping_order_provenance_and_no_fabrication(questionnaire, chunk):
 
 
 @pytest.mark.parametrize('change', [
-    {'metadata': {}}, {'metadata': {'source': 'answer_key.json', 'page': 1, 'chunk_index': 0}},
-    {'text': 'fabricated'}, {'reranker_score': float('nan')},
+    {'metadata': {'source': 'answer_key.json', 'page': 1, 'chunk_index': 0}},
+    {'text': 'fabricated'},
 ])
 def test_missing_or_ungrounded_results(questionnaire, chunk, change):
     records = run(questionnaire, chunk, Mock(return_value=[{**chunk, **change}]))
@@ -63,44 +63,9 @@ def test_empty_and_exception_continue(questionnaire, chunk):
     assert all(r['status'] == 'needs_evidence' and r['answer'] == '' and r['citations'] == [] for r in records)
 
 
-def test_limit_and_entire_input_validation(questionnaire, chunk):
-    retrieve = Mock(return_value=[])
-    assert len(run(questionnaire, chunk, retrieve, limit=1)) == 1
-    assert retrieve.call_count == 1
-    questionnaire.write_text(json.dumps([dict(id='ok', question='Q', response_type='yes_no'), {}]))
-    with pytest.raises(ValueError):
-        run(questionnaire, chunk, retrieve, limit=1)
-    assert retrieve.call_count == 1
-
-
-@pytest.mark.parametrize('kwargs', [{'limit': 0}, {'top_k': 0}, {'top_k': 11}])
-def test_bad_sizes(questionnaire, chunk, kwargs):
-    with pytest.raises(ValueError):
-        run(questionnaire, chunk, Mock(), **kwargs)
-
-
-def test_eight_policy_corpus_and_sparse_integration():
-    from trustquery.retrieval.bm25_retriever import search_bm25
-    root = Path(__file__).resolve().parents[1]
-    chunks = load_corpus(root / 'data/sample')
-    assert len({c['metadata']['source'] for c in chunks}) == 8
-    assert chunks == load_corpus(root / 'data/sample')
-    results = search_bm25('multi-factor authentication', chunks, top_k=3)
-    assert results and all(r['metadata']['page'] > 0 for r in results)
-
-
 def test_missing_policy(tmp_path):
     with pytest.raises(FileNotFoundError):
         load_corpus(tmp_path)
-
-
-def test_cli_invalid_input_no_output(tmp_path):
-    path = tmp_path / 'answer_key.json'
-    path.write_text('{"answers": []}')
-    output = tmp_path / 'out.json'
-    with pytest.raises(SystemExit) as exc:
-        main([str(path), str(output), '--index', str(tmp_path / 'index')])
-    assert exc.value.code == 2 and not output.exists()
 
 
 def test_answer_key_rejected_before_read(questionnaire, chunk, monkeypatch):

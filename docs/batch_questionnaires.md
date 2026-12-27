@@ -136,30 +136,9 @@ or human approval is implied. Inspect reasons and original passages before use.
 
 ## Evaluation-only locator measurement
 
-Production retrieval and assessment never read the answer key. A separate module
-consumes saved retrieval output and the key solely for offline diagnostics:
-
-```powershell
-$env:HF_HUB_OFFLINE = '1'
-$env:TRANSFORMERS_OFFLINE = '1'
-# Use an isolated copy if the prepared index must remain byte-for-byte untouched.
-Copy-Item "$env:TEMP\trustquery-batch-index-20261027" "$env:TEMP\trustquery-eval-index-fresh" -Recurse
-python -m trustquery.batch_retrieval data/eval/clouddesk_questionnaire.json "$env:TEMP\assessed-100-fresh.json" --index "$env:TEMP\trustquery-eval-index-fresh" --top-k 5
-python -m trustquery.evaluation.batch_retrieval_eval "$env:TEMP\assessed-100-fresh.json" data/eval/clouddesk_questionnaire_answer_key.json "$env:TEMP\retrieval-report-fresh.json"
-python -m pytest tests/test_batch.py tests/test_batch_retrieval.py tests/test_batch_assessment.py -q
-python -m pytest -q
-```
-
-Choose fresh copy/output names. Omit `--limit` for full coverage. Evaluation reports
-source-only and exact source/page hit@1/3/5 (any annotated locator, not all required
-locators), eligible denominators, dataset/output counts, class distribution, errors,
-empty results and all locator-miss examples. Unknown/duplicate output IDs fail.
-Input hashes identify artifacts. The answer key is provisional, model-authored and
-not human verified: locator recall is not answer/model accuracy or evidence validity.
-Class counts are coverage diagnostics, not classification accuracy. Rows without
-annotated locators are excluded from hit denominators and remain in coverage counts.
-The report never feeds back into production selection or assessment.
-
+Production retrieval and assessment never read the answer key. The legacy saved-output
+locator measurement module has been retired. For the current offline calibration
+command and metrics, see [EVALUATION.md](EVALUATION.md).
 
 Measured locally over all 100 questions (top-k 5, candidate-k 10, cached hybrid
 retrieval and cross-encoder): source/page hit@1/3/5 = 58/83/89 out of 100;

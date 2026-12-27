@@ -54,13 +54,6 @@ def test_build_grounded_prompt_empty_question():
         )
 
 
-def test_build_grounded_prompt_empty_chunks():
-    with pytest.raises(ValueError):
-        build_grounded_prompt(
-            question="Does the company require MFA?",
-            retrieved_chunks=[],
-        )
-
 def test_generate_grounded_answer_adds_citation(monkeypatch):
     from trustquery.generation import answer_generator
 

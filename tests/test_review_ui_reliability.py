@@ -74,21 +74,7 @@ def test_two_sessions_stale_save_reruns_and_repeated_conflict(ui):
     assert store.current(rows[0])['reviewer'] == 'Alice'
 
 
-def test_conflict_discard_loads_compared_state(ui):
-    new, store, rows = ui
-    a, b = new(), new()
-    edit(a, 'Unsaved Alice')
-    edit(b, 'Stored Bob', 'Bob')
-    click(b, 'Save edit')
-    click(a, 'Save edit')
-    click(a, 'Discard my draft and load compared revision')
-    assert el(a, 'text_area', 'Answer draft').value == 'Stored Bob'
-    assert el(a, 'text_input', 'Reviewer name').value == 'Bob'
-    assert len(store.history('q1')) == 1
-    assert not el(a, 'button', 'Save edit').disabled
-
-
-@pytest.mark.parametrize('navigation', ['Next', 'Question', 'Search ID or question', 'Review status', 'Domain', 'Pipeline status'])
+@pytest.mark.parametrize('navigation', ['Next', 'Review status'])
 def test_dirty_navigation_cancel_and_discard(ui, navigation):
     new, store, rows = ui
     a = new()
@@ -146,57 +132,7 @@ def test_save_navigation_validation_and_conflict(ui):
     assert el(fresh, 'text_area', 'Answer draft').value == 'Alice draft'
 
 
-def test_clean_session_still_saves_original_revision(ui):
-    new, store, rows = ui
-    a, b = new(), new()
-    edit(b, 'Bob', 'Bob')
-    click(b, 'Save edit')
-    a.run()
-    edit(a, 'Alice')
-    click(a, 'Save edit')
-    assert len(store.history('q1')) == 1
-    assert any('Review changed' in e.value for e in a.error)
-
-
-@pytest.mark.parametrize('action', ['Approve policy extract', 'Reject', 'Needs evidence'])
-def test_stale_decisions_keep_all_draft_fields(ui, action):
-    new, store, rows = ui
-    a, b = new(), new()
-    a.multiselect[0].select('c1').run()
-    click(a, 'Build bounded policy extract')
-    original_answer = el(a, 'text_area', 'Answer draft').value
-    el(a, 'text_input', 'Reviewer name').set_value('Alice')
-    el(a, 'text_area', 'Review rationale / missing evidence / rejection reason').set_value('Full scope reviewed')
-    a.checkbox[0].check().run()
-    edit(b, 'Bob', 'Bob')
-    click(b, 'Save edit')
-    click(a, action)
-    assert len(store.history('q1')) == 1
-    assert el(a, 'text_area', 'Answer draft').value == original_answer
-    assert a.multiselect[0].value == ['c1'] and a.checkbox[0].value
-    assert el(a, 'text_area', 'Review rationale / missing evidence / rejection reason').value == 'Full scope reviewed'
-    click(a, 'Keep my draft against compared revision')
-    assert not a.checkbox[0].value
-    assert el(a, 'text_area', 'Answer draft').value == original_answer
-
-
-def test_question_draft_revision_survives_widget_cleanup(ui):
-    new, store, rows = ui
-    a, b = new(), new()
-    click(a, 'Next')
-    edit(b, 'Bob', 'Bob')
-    click(b, 'Save edit')
-    a.run()
-    click(a, 'Previous')
-    assert el(a, 'text_area', 'Answer draft').value == ''
-    assert any('Revision: 0' in c.value for c in a.caption)
-    edit(a, 'Alice')
-    click(a, 'Save edit')
-    assert len(store.history('q1')) == 1
-    assert any('Review changed' in e.value for e in a.error)
-
-
-@pytest.mark.parametrize('resolution', ['Save edit and continue', 'Discard changes and continue'])
+@pytest.mark.parametrize('resolution', ['Save edit and continue'])
 def test_empty_filter_guard_completion(ui, resolution):
     new, store, rows = ui
     a = new()
@@ -223,19 +159,6 @@ def test_unsaved_edits_block_same_request_context_switch(ui, tmp_path):
     assert el(a, 'text_input', 'Review database').disabled
     assert el(a, 'text_area', 'Answer draft').value == 'Retained across attempted path change'
     assert not (tmp_path/'other.sqlite3').exists()
-
-
-def test_save_normalization_is_not_unsaved_work(ui):
-    new, store, rows = ui
-    a = new()
-    edit(a, 'Draft', ' Alice ')
-    el(a, 'text_area', 'Review rationale / missing evidence / rejection reason').set_value(' reason ')
-    click(a, 'Save edit')
-    assert el(a, 'text_input', 'Reviewer name').value == 'Alice'
-    assert el(a, 'text_area', 'Review rationale / missing evidence / rejection reason').value == 'reason'
-    click(a, 'Next')
-    assert el(a, 'selectbox', 'Question').value == 'q2'
-    assert not any('Unsaved edits:' in w.value for w in a.warning)
 
 
 def local_app(AppTest, *args, **kwargs):

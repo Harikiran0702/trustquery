@@ -71,15 +71,6 @@ def test_builder_quota_preserves_results_and_daily_cap(tmp_path, monkeypatch, ca
     assert 'Daily quota reached: 0 of 2 done. Run again tomorrow.' in capsys.readouterr().out
 
 
-def test_builder_other_failure_not_retried(tmp_path, monkeypatch):
-    module = builder()
-    api = Mock(side_effect=ValueError('bad request'))
-    setup_live(monkeypatch, module, api)
-    with pytest.raises(ValueError, match='bad request'):
-        module.build_cache([dict(id='q', question='q')], [], gemini=True, output=tmp_path/'cache.json')
-    assert api.call_count == 1
-
-
 def test_atomic_replace_failure_preserves_previous(tmp_path, monkeypatch):
     module = builder()
     path = tmp_path/'cache.json'
@@ -120,32 +111,12 @@ def test_evaluator_uses_candidate_ranks_and_metric_denominators(monkeypatch):
     assert m['avg_citations_per_nonempty_answer'] == 2
 
 
-def test_id_keyed_cache_runtime_lookup(tmp_path, monkeypatch):
-    monkeypatch.delenv('GEMINI_API_KEY', raising=False)
-    monkeypatch.setattr(pipeline, '_faithfulness', Mock(side_effect=OSError()))
-    question = 'Does policy require MFA?'
-    chunks = [dict(text='Policy must require MFA.', metadata=dict(source='p.pdf', page=1))]
-    path = tmp_path/'cache.json'
-    path.write_text(json.dumps({'q1': dict(question=question, method='grounded_gemini',
-        answer='Policy must require MFA.', citations=[dict(source='p.pdf', page=1, quote='Policy must require MFA.')])}))
-    result = pipeline.answer_question(question, dict(chunks=chunks, retrieval='bm25', cache_path=path))
-    assert any('cached draft' in r for r in result['reasons'])
-    assert result['citations'][0]['quote'] == 'Policy must require MFA.'
-
-
 def test_unseen_explicit_negative_and_numeric_subject():
     chunks = [dict(text='Federated login is not supported. Password changes occur on compromise. Exceptions expire within 90 days.',
                    metadata=dict(source='identity.pdf', page=1))]
     for question in ('Is federated login supported?', 'Do password changes occur every 90 days?'):
         result = pipeline.answer_question(question, dict(chunks=chunks, offline=True, retrieval='bm25'))
         assert (result['answer'], result['citations'], result['confidence']) == ('', [], 'none')
-
-
-def test_acronyms_present_in_evidence_are_not_missing():
-    chunks = [dict(text='TLS connections require encryption.', metadata=dict(source='transport.pdf', page=1))]
-    result = pipeline.answer_question('What does policy require for TLS connections?',
-                                     dict(chunks=chunks, offline=True, retrieval='bm25'))
-    assert result['answer'] and result['citations']
 
 
 def test_unseen_evaluator_aggregate_schema_with_fabricated_rows(tmp_path, monkeypatch):

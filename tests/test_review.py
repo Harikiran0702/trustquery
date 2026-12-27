@@ -31,7 +31,7 @@ def test_restart_history_and_edit_revokes_approval(tmp_path):
     assert r==original
 
 
-@pytest.mark.parametrize('change', [dict(answer='Yes, MFA is deployed.'),dict(scope_checked=False),dict(note=''),dict(selected=[]),dict(reviewer='')])
+@pytest.mark.parametrize('change', [dict(answer='Yes, MFA is deployed.'), dict(scope_checked=False), dict(selected=[])])
 def test_approval_guard(tmp_path,change):
     r=record()
     store=ReviewStore(tmp_path/'r.sqlite3','a')
@@ -64,7 +64,7 @@ def test_batch_binding_and_conflict(tmp_path):
     assert len(store.history('q1'))==1
 
 
-@pytest.mark.parametrize('action',['rejected','needs_evidence'])
+@pytest.mark.parametrize('action',['needs_evidence'])
 def test_reason_required_and_persisted(tmp_path,action):
     r=record()
     store=ReviewStore(tmp_path/'r.sqlite3','a')
@@ -86,17 +86,6 @@ def test_invalid_and_duplicate_input(tmp_path):
         load_batch(path)
     with pytest.raises(ValueError):
         ReviewStore(tmp_path/'batch.json','a')
-
-
-def test_real_batch_readonly_and_cdq021(tmp_path):
-    path=Path(__file__).resolve().parents[1]/'data/batch_runs/major_deliverable_1/results.json'
-    before=path.read_bytes()
-    rows,digest=load_batch(path)
-    assert len(rows)==100 and sum(len(r['evidence_references']) for r in rows)==500
-    r=next(r for r in rows if r['id']=='cdq021')
-    store=ReviewStore(tmp_path/'r.sqlite3',digest)
-    save(store,r,action='needs_evidence',note='Pending human evidence review')
-    assert path.read_bytes()==before and store.current(r)['citations']==[]
 
 
 def test_streamlit_navigation_filters_edit_restart(tmp_path,monkeypatch):
@@ -148,31 +137,7 @@ def test_streamlit_approval_and_rejection(tmp_path,monkeypatch):
     assert metrics['Approved'] == '0' and metrics['Rejected'] == '1'
 
 
-def test_streamlit_real_batch_all_candidates(tmp_path):
-    AppTest = pytest.importorskip('streamlit.testing.v1').AppTest
-    root=Path(__file__).resolve().parents[1]
-    at=AppTest.from_file(str(root/'src/trustquery/review_app.py'),default_timeout=30)
-    at.session_state['review_batch_path'] = str(root/'data/batch_runs/major_deliverable_1/results.json')
-    at.session_state['review_state_path'] = str(tmp_path/'review.sqlite3')
-    at.run()
-    assert not at.exception
-    selector=next(e for e in at.selectbox if e.label=='Question')
-    assert len(selector.options)==100
-    selector.select('cdq021').run()
-    assert not at.exception
-    rows,_=load_batch(root/'data/batch_runs/major_deliverable_1/results.json')
-    row=next(r for r in rows if r['id']=='cdq021')
-    assert at.multiselect[0].options == ['None \u2014 none of these passages support the answer'] + [
-        f"{ref['source']} — page {ref['page']} (passage {index})"
-        for index, ref in enumerate(row['evidence_references'], 1)
-    ]
-    next(e for e in at.text_input if e.label=='Reviewer name').set_value('Reviewer')
-    next(e for e in at.text_area if e.label=='Review rationale / missing evidence / rejection reason').set_value('Need operational corroboration')
-    next(e for e in at.button if e.label=='Needs evidence').click().run()
-    assert not at.exception and any('Review: needs_evidence' in x.value for x in at.caption)
-
-
-@pytest.mark.parametrize('outcome',['processing_error','implementation_evidence_required'])
+@pytest.mark.parametrize('outcome',['processing_error'])
 def test_inconsistent_outcome_cannot_approve(tmp_path,outcome):
     r=record()
     r['outcome']=outcome

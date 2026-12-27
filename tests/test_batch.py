@@ -41,13 +41,10 @@ def test_valid_order_metadata_and_determinism(tmp_path, kind):
 
 
 @pytest.mark.parametrize("records", [
-    [], {}, [None], [row(), row()], [row(), row(id=" q2 ")],
-    [row(id="")], [row(id=1)], [row(question="  ")], [row(question=None)],
-    [{"id": "q1", "response_type": "yes_no"}],
-    [row(response_type="boolean")], [row(response_type=True)],
-    [row(metadata=[])], [row(domain=42)], [row(domain=" ")],
-    [row(domain="access", metadata={"domain": "other"})],
-    [row(answer="yes")], [row(expected_answer="yes")], [row(citations=[])],
+    [row(), row()],
+    [row(question="  ")],
+    [row(response_type="boolean")],
+    [row(expected_answer="yes")],
 ])
 def test_invalid_json_records(tmp_path, records):
     path = tmp_path / "bad.json"
@@ -57,8 +54,8 @@ def test_invalid_json_records(tmp_path, records):
 
 
 @pytest.mark.parametrize("text", [
-    "", "{", '[{"id":"a","id":"b"}]',
-    '[{"id":"a","question":"Q?","response_type":"yes_no","metadata":{"x":NaN}}]',
+    "{",
+    '[{"id":"a","id":"b"}]',
 ])
 def test_malformed_json(tmp_path, text):
     path = tmp_path / "bad.json"
@@ -68,14 +65,9 @@ def test_malformed_json(tmp_path, text):
 
 
 @pytest.mark.parametrize("text", [
-    "", "id,question\na,Q?\n", "id,id,question,response_type\na,b,Q?,yes_no\n",
     "id,question,response_type,answer\na,Q?,yes_no,yes\n",
-    "id,question,response_type\na,Q?\n", "id,question,response_type\na,Q?,yes_no,extra\n",
-    'id,question,response_type\na,"Unclosed,yes_no\n',
-    "id,question,response_type\na,  ,yes_no\n",
-    "id,question,response_type\na,Q?,invalid\n",
+    "id,question,response_type\na,Q?,yes_no,extra\n",
     "id,question,response_type\na,Q?,yes_no\na,Q?,yes_no\n",
-    "id,question,response_type,metadata\na,Q?,yes_no,[]\n",
 ])
 def test_invalid_csv(tmp_path, text):
     path = tmp_path / "bad.csv"

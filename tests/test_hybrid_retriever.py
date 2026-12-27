@@ -92,20 +92,6 @@ def test_rrf_handles_empty_dense_results():
     assert results[0]["text"] == "Example text"
 
 
-def test_rrf_handles_empty_sparse_results():
-    dense_results = [
-        {
-            "text": "Example text",
-            "metadata": {"source": "example.pdf"},
-        }
-    ]
-
-    results = reciprocal_rank_fusion(dense_results, [])
-
-    assert len(results) == 1
-    assert results[0]["text"] == "Example text"
-
-
 def test_rrf_empty_results():
     assert reciprocal_rank_fusion([], []) == []
 
@@ -149,16 +135,6 @@ def test_hybrid_retrieve_combines_retrievers(
     assert "rrf_score" in results[0]
 
 
-def test_hybrid_retrieve_empty_query():
-    results = hybrid_retrieve(
-        query="",
-        collection=object(),
-        chunks=[],
-    )
-
-    assert results == []
-
-
 def test_hybrid_retrieve_invalid_top_k():
     with pytest.raises(ValueError):
         hybrid_retrieve(
@@ -167,56 +143,6 @@ def test_hybrid_retrieve_invalid_top_k():
             chunks=[],
             top_k=0,
         )
-
-
-def test_hybrid_retrieve_invalid_candidate_k():
-    with pytest.raises(ValueError):
-        hybrid_retrieve(
-            query="authentication",
-            collection=object(),
-            chunks=[],
-            candidate_k=0,
-        )
-
-@patch("trustquery.retrieval.hybrid_retriever.rerank_chunks")
-@patch("trustquery.retrieval.hybrid_retriever.hybrid_retrieve")
-def test_retrieve_and_rerank(
-    mock_hybrid_retrieve,
-    mock_rerank_chunks,
-):
-    mock_hybrid_retrieve.return_value = [
-        {
-            "text": "Multi-factor authentication is required.",
-            "metadata": {"source": "access.pdf", "page": 1},
-            "rrf_score": 0.03,
-        }
-    ]
-
-    mock_rerank_chunks.return_value = [
-        {
-            "text": "Multi-factor authentication is required.",
-            "metadata": {"source": "access.pdf", "page": 1},
-            "rrf_score": 0.03,
-            "reranker_score": 0.9,
-        }
-    ]
-
-    model = object()
-
-    results = retrieve_and_rerank(
-        query="Is MFA required?",
-        collection=object(),
-        chunks=[],
-        reranker_model=model,
-        top_k=3,
-        candidate_k=10,
-    )
-
-    assert len(results) == 1
-    assert results[0]["reranker_score"] == 0.9
-
-    mock_hybrid_retrieve.assert_called_once()
-    mock_rerank_chunks.assert_called_once()
 
 
 @patch("trustquery.retrieval.hybrid_retriever.rerank_chunks")

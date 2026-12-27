@@ -1,0 +1,418 @@
+{
+  "rule": "A page is acceptable for a question if it explicitly states the policy requirement that answers the question's main ask, in the same scope (e.g. a vendor-workforce rule does not answer an employee-onboarding question). Shared vocabulary or a related requirement is not enough. Labels were fixed before any retrieval tuning and must not be changed to improve scores.",
+  "note": "questionnaire: the original expected page in clouddesk_questionnaire_answer_key.json is always acceptable; additional_acceptable_pages lists more. holdout: holdout_acceptable_pages lists every acceptable page for the answerable unseen questions in holdout_questions.json; it is for reporting only and must never be used for tuning.",
+  "additional_acceptable_pages": {
+    "cdq001": [
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 4
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      }
+    ],
+    "cdq006": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq008": [
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq014": [
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq021": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      }
+    ],
+    "cdq022": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      }
+    ],
+    "cdq025": [
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 4
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 5
+      }
+    ],
+    "cdq028": [
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 1
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 2
+      }
+    ],
+    "cdq032": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 2
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 6
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 2
+      }
+    ],
+    "cdq038": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 6
+      },
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 6
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 6
+      }
+    ],
+    "cdq040": [
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 1
+      }
+    ],
+    "cdq045": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 5
+      }
+    ],
+    "cdq048": [
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 1
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 5
+      }
+    ],
+    "cdq051": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 6
+      },
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 5
+      }
+    ],
+    "cdq057": [
+      {
+        "source": "information_security_policy.pdf",
+        "page": 4
+      },
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 6
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      }
+    ],
+    "cdq061": [
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 4
+      }
+    ],
+    "cdq063": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 5
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      }
+    ],
+    "cdq064": [
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 4
+      },
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 4
+      }
+    ],
+    "cdq067": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 1
+      }
+    ],
+    "cdq070": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq075": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq077": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq082": [
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      }
+    ],
+    "cdq088": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "cdq095": [
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      }
+    ]
+  },
+  "holdout_acceptable_pages": {
+    "h01": [
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 2
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "h02": [
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 2
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "h03": [
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 2
+      }
+    ],
+    "h04": [
+      {
+        "source": "access_control_policy.pdf",
+        "page": 2
+      },
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 1
+      },
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 4
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 4
+      },
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 6
+      }
+    ],
+    "h05": [
+      {
+        "source": "access_control_policy.pdf",
+        "page": 1
+      },
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 1
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 4
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "h06": [
+      {
+        "source": "information_security_policy.pdf",
+        "page": 4
+      },
+      {
+        "source": "backup_disaster_recovery_policy.pdf",
+        "page": 2
+      }
+    ],
+    "h07": [
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 2
+      },
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      }
+    ],
+    "h08": [
+      {
+        "source": "change_management_policy.pdf",
+        "page": 2
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "change_management_policy.pdf",
+        "page": 4
+      }
+    ],
+    "h09": [
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 2
+      },
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 5
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 1
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 4
+      }
+    ],
+    "h10": [
+      {
+        "source": "hr_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "information_security_policy.pdf",
+        "page": 3
+      },
+      {
+        "source": "incident_response_plan.pdf",
+        "page": 6
+      }
+    ],
+    "h11": [
+      {
+        "source": "vendor_risk_management_policy.pdf",
+        "page": 2
+      }
+    ],
+    "h12": [
+      {
+        "source": "encryption_key_management_policy.pdf",
+        "page": 2
+      }
+    ]
+  }
+}
