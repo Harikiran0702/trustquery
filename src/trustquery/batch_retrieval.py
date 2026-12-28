@@ -30,17 +30,17 @@ def validate_input(path):
     return create_drafts(path)
 
 
-def load_corpus(directory, *, preserve_layout=False):
+def load_corpus(directory, *, preserve_layout=False, sectioned=False, contextual=False, subheadings=False):
     """Read only the eight named PDFs, in fixed order; never evaluation annotations."""
     from trustquery.ingestion.loader import load_pdf
-    from trustquery.ingestion.chunker import chunk_documents
+    from trustquery.ingestion.chunker import chunk_documents, section_documents
     documents = []
     for policy in POLICIES:
-        pages = load_pdf(str(Path(directory) / f'{policy}.pdf'), preserve_layout=preserve_layout)
+        pages = load_pdf(str(Path(directory) / f'{policy}.pdf'), preserve_layout=preserve_layout or sectioned)
         if not pages:
             raise ValueError(f'Policy has no searchable pages: {policy}')
         documents.extend(pages)
-    return chunk_documents(documents)
+    return section_documents(documents, contextual=contextual, subheadings=subheadings) if sectioned else chunk_documents(documents)
 
 
 def identity(chunk):

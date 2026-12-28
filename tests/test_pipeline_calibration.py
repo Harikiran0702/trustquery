@@ -137,3 +137,24 @@ def test_unseen_evaluator_aggregate_schema_with_fabricated_rows(tmp_path, monkey
     assert answer.call_count == 2
     path.write_text('{}')
     assert module.evaluate_unseen(path, []) == dict(status='unrecognized_schema')
+
+
+def test_any_acceptable_physical_page_ranking(monkeypatch):
+    spec = importlib.util.spec_from_file_location('page_scores', pipeline.ROOT/'scripts/evaluate.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    hits = [dict(metadata=dict(source='other.pdf', page=1, chunk_index=i)) for i in range(3)]
+    hits += [dict(metadata=dict(source='alternative.pdf', page=3, chunk_index=0)),
+             dict(metadata=dict(source='expected.pdf', page=2, chunk_index=0))]
+    additional = {'q': [dict(source='alternative.pdf', page=3)]}
+    row = dict(id='q', question='Question?', classification='explicit-negative',
+               expected_source='expected.pdf', expected_page=2)
+    assert module.acceptable_targets(row, additional) == {('expected.pdf', 2), ('alternative.pdf', 3)}
+    monkeypatch.setattr(module, 'candidates_for', Mock(return_value=hits))
+    monkeypatch.setattr(module, 'answer_question', Mock(return_value=dict(answer='', citations=[])))
+    metrics = module.evaluate([row], [], additional=additional)
+    assert metrics['retrieval_denominator'] == 1
+    assert metrics['page_hit1'] == 0 and metrics['page_hit3'] == 1 and metrics['MRR'] == .5
+    holdout = [dict(id='q', question='Question?', metadata={'should_answer': False})]
+    totals = module._unseen_totals(holdout, [], 'bm25', additional)
+    assert totals['retrieval_denominator'] == 1 and totals['page_hit3'] == 1

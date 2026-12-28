@@ -95,8 +95,8 @@ def prepare_run(name, raw, *, offline, hybrid, cache_ranking):
     def retrieve(*, query, chunks, top_k, **unused):
         result = general_rag.retrieve(dict(question=query), **retrieval_options)
         retrieved[query] = result
-        by_locator = {(s['metadata']['source'], s['metadata']['page']): s for s in chunks}
-        return [dict(by_locator[c['source'], c['page']], **c['scores']) for c in result['candidates'][:top_k]]
+        by_locator = {general_rag.key(s): s for s in chunks}
+        return [dict(by_locator[c['source'], c['page'], c['chunk_index']], **c['scores']) for c in result['candidates'][:top_k]]
     # No user path, executable, provider, index or model options are accepted.
     with tempfile.TemporaryDirectory(prefix='trustquery-process-') as tmp:
         source = Path(tmp) / ('questionnaire' + suffix)
@@ -119,12 +119,12 @@ def prepare_run(name, raw, *, offline, hybrid, cache_ranking):
         for field in ('eligible', 'reasons', 'disposition', 'reason_codes', 'disposition_reasons', 'next_action'):
             result[field] = prepared[field]
         r['provenance'].update(retrieval_method=result['method'],
-            embedding_model='all-MiniLM-L6-v2' if result['fallback'] is None else None,
-            reranker_model='ms-marco-MiniLM-L-6-v2' if result['fallback'] is None else None,
+            embedding_model=general_rag.EMBEDDER if result['fallback'] is None else None,
+            reranker_model=general_rag.RERANKER if result['fallback'] is None else None,
             ui_workflow=general_rag.VERSION, retrieval_fallback=result['fallback'],
             policy_pdf_sha256=hashes, policy_files_sha256=corpus[2])
         for ref in r['evidence_references']:
-            candidate = next((c for c in result['candidates'] if c['source'] == ref['source'] and c['page'] == ref['page']), None)
+            candidate = next((c for c in result['candidates'] if c['source'] == ref['source'] and c['page'] == ref['page'] and c['quote'] == ref['quote']), None)
             if candidate is not None:
                 ref.update({k:candidate[k] for k in ('pdf_sha256','page_utf8_sha256','section_utf8_sha256','section_kind')})
     payload = json.dumps(records, ensure_ascii=False, allow_nan=False, indent=2).encode('utf-8')

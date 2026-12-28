@@ -26,7 +26,7 @@ flowchart LR
     H --> X[Excel export]
 ```
 
-1. **Search.** With hybrid search enabled, each question is matched against the policy documents in two ways: keyword search (BM25) and meaning-based search (a small MiniLM embedding model). The two result lists are merged and re-ranked.
+1. **Search.** With hybrid search enabled, each question is matched against the policy documents in two ways: keyword search (BM25) and meaning-based search (a small BGE embedding model). The two result lists are merged and re-ranked.
 2. **Decide whether to answer.** If the best passages don't really match the question, for example it asks about a tool the policies never mention, TrustQuery doesn't answer.
 3. **Draft.** The answer pipeline can use a Gemini API key to draft from the retrieved passages. Batch drafting in the review app uses cached drafts or policy extracts.
 4. **Check.** When the local fact-checking model is available, each answer is compared against its sources, and the result feeds into a confidence label.
@@ -38,19 +38,19 @@ Questions that ask whether something is *actually done* ("Do you enforce MFA tod
 
 I tested it on a set of 100 sample questions with known answers, and on 20 extra questions I wrote separately. I tuned the system on the 100, but never on the 20, so the 20 show how it handles questions it hasn't seen.
 
-**Finding the right page (54 labeled questions from the 100-question set)**
+**Finding the right page (55 labeled questions from the 100-question set)**
 
 | | Keyword only | Keyword + meaning (hybrid) |
 |---|---|---|
-| Correct page ranked first | 48% | 61% |
-| Correct page in top 3 | 69% | 74% |
-| Correct document in top 5 | 91% | 96% |
+| Correct page ranked first | 58% | 84% |
+| Correct page in top 3 | 84% | 96% |
+| Correct document in top 5 | 96% | 100% |
 
 **Answer or not (20 unseen questions)**
 
 | | Keyword only | Hybrid |
 |---|---|---|
-| Answered when it should (out of 12) | 11 | 11 |
+| Answered when it should (out of 12) | 11 | 10 |
 | Declined when it should (out of 8) | 7 | 8 |
 
 Full details are in [docs/EVALUATION.md](docs/EVALUATION.md).

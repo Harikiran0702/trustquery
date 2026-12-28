@@ -37,11 +37,13 @@ def rerank_chunks(
         return []
 
     pairs = [
-        [query, chunk["text"]]
+        [query, chunk.get("search_text", chunk["text"])]
         for chunk in chunks
     ]
 
-    scores = model.predict(pairs)
+    # Keep activation memory bounded on CPU even when many candidates fuse.
+    scores = [score for i in range(0, len(pairs), 8)
+              for score in model.predict(pairs[i:i+8])]
 
     ranked = sorted(
         zip(chunks, scores),

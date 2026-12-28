@@ -103,7 +103,7 @@ def test_hybrid_branch_uses_rrf_and_binding(monkeypatch):
         def predict(self,pairs):return np.arange(len(pairs),dtype=float)
     monkeypatch.setattr(g,'_engine',lambda _: (Encoder(),Reranker(),np.tile([1.,0.],(len(corpus),1))))
     out=g.retrieve(dict(question=FAMILIES[0][1]))
-    assert out['method']=='minilm_bm25_rrf_crossencoder' and out['fallback'] is None
+    assert out['method']=='bge_bm25_rrf_minilm_l12' and out['fallback'] is None
     assert all('rrf_score' in c['scores'] and 'reranker_score' in c['scores'] for c in out['candidates'])
 
 def test_hybrid_inference_failure_falls_back(monkeypatch):
@@ -111,7 +111,7 @@ def test_hybrid_inference_failure_falls_back(monkeypatch):
         def encode(self,*a,**k):raise RuntimeError('cache unavailable')
     monkeypatch.setattr(g,'_engine',lambda _: (Broken(),None,None))
     out=g.retrieve(dict(question=FAMILIES[0][1]))
-    assert out['method']=='bm25_full_pages' and out['fallback']=='local_inference_failed'
+    assert out['method']=='bm25_policy_sections' and out['fallback']=='local_inference_failed'
 
 def test_cross_document_opposing_modal_conflict():
     corpus=[dict(text='Staff must retain backup keys.',metadata=dict(source='a.pdf',page=1)),
@@ -136,3 +136,16 @@ def test_banner_and_irrelevant_quote_cannot_answer_question():
         'SYNTHETIC / DEMO | Requires user review',FAMILIES[0][1])
     assert not g.claim_checks('The proposed policy requires training review.',
         'Staff training review is a proposed annual requirement.',FAMILIES[4][1])
+
+
+def test_verified_sections_match_evaluation_corpus_and_preserve_pages():
+    from trustquery.batch_retrieval import load_corpus
+    from trustquery.pipeline import ROOT
+    corpus, _, _ = g.load_corpus()
+    expected = load_corpus(ROOT/'data/sample', sectioned=True, contextual=True, subheadings=True)
+    assert g.ranking_corpus(corpus) == g.ranking_corpus(expected)
+    assert len({g.key(c) for c in corpus}) == len(corpus)
+    for c in corpus:
+        page = next(p for p in c['document_context'] if p['page'] == c['metadata']['page'])
+        assert c['text'] in page['quote']
+        assert c['text'] in c['search_text']

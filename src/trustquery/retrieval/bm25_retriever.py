@@ -7,7 +7,7 @@ def tokenize(text: str) -> list[str]:
 
 
 def build_bm25_index(chunks: list[dict]) -> BM25Okapi:
-    tokenized_corpus = [tokenize(chunk["text"]) for chunk in chunks]
+    tokenized_corpus = [tokenize(chunk.get("search_text", chunk["text"])) for chunk in chunks]
     return BM25Okapi(tokenized_corpus)
 
 def search_bm25(
@@ -26,7 +26,7 @@ def search_bm25(
         return []
 
     if normalize_query:
-        bm25 = BM25Okapi([normalized_tokens(chunk['text']) for chunk in chunks])
+        bm25 = BM25Okapi([normalized_tokens(chunk.get('search_text', chunk['text'])) for chunk in chunks])
         tokenized_query = normalized_tokens(query)
     else:
         bm25 = build_bm25_index(chunks)
@@ -56,6 +56,8 @@ def search_bm25(
             "bm25_score": float(scores[index]),
         }
 
+        if "search_text" in chunk:
+            result["search_text"] = chunk["search_text"]
         results.append(result)
 
     return results

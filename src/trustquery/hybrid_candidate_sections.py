@@ -25,19 +25,20 @@ SCOPES = {
 
 
 @lru_cache(maxsize=1)
-def models():
+def models(embedder=EMBEDDER, embed_revision=EMBED_REVISION,
+           reranker_name=RERANKER, rerank_revision=RERANK_REVISION):
     # No existing embedder import: that module initializes a network-capable model.
     from huggingface_hub import try_to_load_from_cache
-    for repo, revision in ((EMBEDDER, EMBED_REVISION), (RERANKER, RERANK_REVISION)):
+    for repo, revision in ((embedder, embed_revision), (reranker_name, rerank_revision)):
         if not isinstance(try_to_load_from_cache(repo, 'config.json', revision=revision), str):
             raise OSError(f'Pinned local model unavailable: {repo}')
     from sentence_transformers import SentenceTransformer, CrossEncoder
     import torch
     torch.set_num_threads(1)
     torch.use_deterministic_algorithms(True)
-    encoder = SentenceTransformer(EMBEDDER, revision=EMBED_REVISION,
+    encoder = SentenceTransformer(embedder, revision=embed_revision,
         local_files_only=True, device='cpu')
-    reranker = CrossEncoder(RERANKER, revision=RERANK_REVISION,
+    reranker = CrossEncoder(reranker_name, revision=rerank_revision,
         local_files_only=True, device='cpu', max_length=512)
     encoder.eval()
     reranker.model.eval()

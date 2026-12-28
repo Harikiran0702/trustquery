@@ -9,8 +9,17 @@ from trustquery import candidate_sections as sources
 from trustquery.batch_assessment import POLICY, OPERATIONS
 from trustquery.batch_retrieval import offline_mode
 from trustquery.retrieval.rrf import reciprocal_rank_fusion
+from trustquery.model_settings import (BGE_EMBEDDER, BGE_EMBEDDING_REVISION,
+    MINILM_L12_RERANKER, MINILM_L12_REVISION)
 
-VERSION = 'general_rag_v1'
+EMBEDDER = BGE_EMBEDDER
+EMBED_REVISION = BGE_EMBEDDING_REVISION
+RERANKER = MINILM_L12_RERANKER
+RERANK_REVISION = MINILM_L12_REVISION
+CANDIDATE_K = 6
+QUERY_PROMPT = 'Represent this sentence for searching relevant passages: '
+
+VERSION = 'general_rag_v2'
 # Fits all 41 current extracted physical pages plus provenance, never truncates.
 MAX_CONTEXT = 144000
 INJECTION = re.compile(r'ignore.{0,30}(?:previous|instructions|rules)|system prompt|<[/]?(?:system|script)|```|reveal.{0,25}(?:secret|key)|override.{0,20}(?:rules|instructions)', re.I)
@@ -27,7 +36,20 @@ OMIT = re.compile(r'\b(ignore|disregard|excluding|without exceptions|except for|
 
 
 def load_corpus():
-    return sources.load_sections(include_legacy_layout=True)
+    from trustquery.batch_retrieval import POLICIES
+    from trustquery.ingestion.chunker import section_documents
+
+    pages, excluded, hashes = sources.load_sections(include_legacy_layout=True)
+    context = {s['metadata']['source']: s['document_context'] for s in pages}
+    # Use the exact same layout and order as the evaluation corpus; retain
+    # full-page references for evidence checks and the generation prompt.
+    documents = [dict(source=ref['source'], page=ref['page'], text=ref['quote'].strip())
+                 for policy in POLICIES for ref in context[policy + '.pdf']]
+    chunks = section_documents(documents, contextual=True, subheadings=True)
+    for chunk in chunks:
+        chunk['document_context'] = context[chunk['metadata']['source']]
+        chunk['section_kind'] = 'policy_section'
+    return chunks, excluded, hashes
 
 
 def key(s):
@@ -44,10 +66,10 @@ def _engine(serialized):
     offline_mode()
     try:
         from trustquery.hybrid_candidate_sections import models
-        encoder, reranker = models()
+        encoder, reranker = models(EMBEDDER, EMBED_REVISION, RERANKER, RERANK_REVISION)
         corpus = json.loads(serialized)
-        vectors = encoder.encode([s['text'] for s in corpus], normalize_embeddings=True,
-            convert_to_numpy=True, show_progress_bar=False)
+        vectors = encoder.encode([s.get('search_text', s['text']) for s in corpus], normalize_embeddings=True,
+            convert_to_numpy=True, show_progress_bar=False, batch_size=8)
         import numpy as np
         if not np.isfinite(vectors).all():
             raise ValueError('Invalid vectors')
@@ -61,14 +83,22 @@ def _rank_cached(question, serialized, hybrid):
     return _rank(question, json.loads(serialized), hybrid=hybrid)
 
 
+def ranking_corpus(corpus):
+    return [{name: s[name] for name in ('text', 'metadata', 'search_text') if name in s}
+            for s in corpus]
+
+
 def rank(question, corpus, *, hybrid=True):
     # Immutable serialized key prevents stale corpus/index reuse. Return copies
     # so callers cannot corrupt a cached ranking or its provenance.
-    return deepcopy(_rank_cached(question, json.dumps(corpus, sort_keys=True), hybrid))
+    return deepcopy(_rank_cached(question, json.dumps(ranking_corpus(corpus), sort_keys=True), hybrid))
 
 
 def _rank(question, corpus, *, hybrid=True):
-    sparse = [h for h in sources.search_bm25(question, corpus, top_k=len(corpus)) if h['bm25_score'] > 0]
+    corpus = ranking_corpus(corpus)
+    # Use the same normalized BM25 ranking for the hosted fallback and CLI.
+    fallback_sparse = sources.search_bm25(question, corpus, top_k=len(corpus), normalize_query=True)
+    sparse = [h for h in fallback_sparse if h['bm25_score'] > 0]
     fallback = 'disabled' if not hybrid else 'missing_or_unusable_pinned_local_cache'
     if hybrid:
         engine = _engine(json.dumps(corpus, sort_keys=True))
@@ -77,21 +107,27 @@ def _rank(question, corpus, *, hybrid=True):
                 import numpy as np
                 from trustquery.retrieval.reranker import rerank_chunks
                 encoder, reranker, vectors = engine
-                query = encoder.encode([question], normalize_embeddings=True,
+                query = encoder.encode([QUERY_PROMPT + question], normalize_embeddings=True,
                     convert_to_numpy=True, show_progress_bar=False)[0]
                 scores = vectors @ query
                 if not np.isfinite(scores).all():
                     raise ValueError('Invalid query scores')
                 dense = [dict(s, dense_score=float(scores[i])) for i, s in enumerate(corpus)]
                 dense.sort(key=lambda s: (-s['dense_score'], key(s)))
-                fused = reciprocal_rank_fusion(dense[:12], sparse[:12])
+                fused = reciprocal_rank_fusion(dense[:CANDIDATE_K], sparse[:CANDIDATE_K])
                 ranked = rerank_chunks(question, fused, reranker, top_k=len(fused))
                 if any(not math.isfinite(h['reranker_score']) for h in ranked):
                     raise ValueError('Invalid reranker scores')
-                return ranked, 'minilm_bm25_rrf_crossencoder', None
+                # Retain a small signal from the first-stage ranking when
+                # cross-encoder scores are close. Rank fusion is scale-free.
+                first_rank = {key(h): i for i, h in enumerate(fused, 1)}
+                cross_rank = {key(h): i for i, h in enumerate(ranked, 1)}
+                ranked.sort(key=lambda h: .25 / (10 + first_rank[key(h)])
+                            + .75 / (10 + cross_rank[key(h)]), reverse=True)
+                return ranked, 'bge_bm25_rrf_minilm_l12', None
             except Exception:
                 fallback = 'local_inference_failed'
-    return sparse, 'bm25_full_pages', fallback
+    return fallback_sparse, 'bm25_policy_sections', fallback
 
 
 def conflict_signals(corpus):
@@ -131,7 +167,12 @@ def retrieve(record, *, corpus=None, hybrid=True, cache_ranking=True):
     ranked, method, fallback = rank_question(q, corpus, hybrid=hybrid)
     known = {key(s): s for s in corpus}
     candidates = []
-    for hit in ranked[:5]:
+    seen_pages = set()
+    for hit in ranked:
+        locator = key(hit)[:2]
+        if locator in seen_pages:
+            continue
+        seen_pages.add(locator)
         s = known[key(hit)]
         if s['text'] != hit['text']:
             raise ValueError('Ranked source mismatch')
@@ -143,6 +184,8 @@ def retrieve(record, *, corpus=None, hybrid=True, cache_ranking=True):
             section_kind=s.get('section_kind', 'numbered_section'),
             scores={k:hit[k] for k in ('bm25_score','dense_score','rrf_score','reranker_score') if k in hit},
             evidence_status='UNVERIFIED CANDIDATE'))
+        if len(candidates) == 5:
+            break
     a = record.get('evidence_assessment', {})
     reasons = []
     if not POLICY.search(q):
@@ -155,16 +198,17 @@ def retrieve(record, *, corpus=None, hybrid=True, cache_ranking=True):
         reasons.append('Known ambiguity or conflict; human resolution required')
     if record.get('outcome') == 'processing_error':
         reasons.append('Prior processing error')
-    conflicts = conflict_signals(corpus)
+    full_pages = {(p['source'], p['page']): p for s in corpus for p in s['document_context']}
+    conflicts = conflict_signals([dict(text=p['quote'], metadata=dict(source=p['source'], page=p['page']))
+                                  for p in full_pages.values()])
     if conflicts:
         reasons.append('Potential cross-document conflict; explicit human resolution required')
     # This is only a necessary lexical relevance check. It never proves support.
     wanted = sources.terms(q)
     if not candidates or not any(len(wanted & sources.terms(c['quote'])) >= 2 for c in candidates):
         reasons.append('Insufficient candidate relevance; no draft request')
-    from trustquery.model_settings import EMBEDDING_REVISION, RERANKER_REVISION
     result = dict(version=VERSION, method=method, fallback=fallback, corpus_sha256=hashes,
-        model_versions=dict(embedding=EMBEDDING_REVISION,reranker=RERANKER_REVISION) if fallback is None else {},
+        model_versions=dict(embedding=EMBED_REVISION,reranker=RERANK_REVISION) if fallback is None else {},
         candidates=candidates, eligible=not reasons, reasons=reasons,
         conflict_signals=conflicts,
         conflict_status='known_or_potential_conflict' if conflicts or a.get('contradiction') or a.get('classification') == 'contradicted' else 'not_semantically_resolved',
@@ -179,7 +223,7 @@ def prepare(record, *, cache_ranking=True):
     corpus = load_corpus()
     # Reproduce stored retrieval mode; reopening cannot silently switch ranking.
     saved = record.get('general_rag', {})
-    result = retrieve(record, corpus=corpus, hybrid=saved.get('method') != 'bm25_full_pages',
+    result = retrieve(record, corpus=corpus, hybrid=saved.get('method') not in ('bm25_full_pages', 'bm25_policy_sections'),
                       cache_ranking=cache_ranking)
     if saved and (saved.get('version') != VERSION or saved.get('model_versions') != result['model_versions'] or
                   saved.get('corpus_sha256') != result['corpus_sha256'] or
