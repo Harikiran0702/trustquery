@@ -7,7 +7,7 @@ import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
 
-from trustquery import pipeline, review_gemini, review_workflow
+from trustquery import general_rag, pipeline, review_gemini, review_workflow
 from trustquery.ui import app as review_app
 from trustquery.ui import models, upload
 
@@ -46,9 +46,13 @@ def test_startup_model_opt_in(monkeypatch, flag, fail, expected):
         assert download.call_count == (0 if flag is None else 1 if fail else 2)
         if expected:
             assert [(c.kwargs['repo_id'], c.kwargs['revision']) for c in download.call_args_list] == [
-                (models.EMBEDDER, models.EMBED_REVISION), (models.RERANKER, models.RERANK_REVISION),
+                (general_rag.EMBEDDER, general_rag.EMBED_REVISION),
+                (general_rag.RERANKER, general_rag.RERANK_REVISION),
             ]
-            load_models.assert_called_once_with()
+            load_models.assert_called_once_with(
+                general_rag.EMBEDDER, general_rag.EMBED_REVISION,
+                general_rag.RERANKER, general_rag.RERANK_REVISION,
+            )
         else:
             load_models.assert_not_called()
     finally:

@@ -46,6 +46,8 @@ I tested it on a set of 100 sample questions with known answers, and on 20 extra
 | Correct page in top 3 | 84% | 96% |
 | Correct document in top 5 | 96% | 100% |
 
+A page counts as correct if it states the answer, and because several policies repeat the same rules, some questions have more than one correct page; the labels are in `data/eval/acceptable_pages.json`.
+
 **Answer or not (20 unseen questions)**
 
 | | Keyword only | Hybrid |
